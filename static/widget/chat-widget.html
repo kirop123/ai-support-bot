@@ -1,0 +1,389 @@
+<!--
+  AI Support Bot — Embeddable Chat Widget
+  
+  HOW TO USE:
+  1. Set your API URL below (line with API_URL)
+  2. Add this script tag to any website:
+     <script src="https://yourdomain.com/static/widget/chat-widget.js"></script>
+  
+  Or copy this entire file and embed it directly.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Support Chat Widget Demo</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0;
+    padding: 40px;
+    background: #f5f5f5;
+    color: #333;
+  }
+  .demo-page {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  .demo-page h1 { font-size: 24px; }
+  .demo-page p { color: #666; line-height: 1.6; }
+
+  /* ─── Chat Widget Styles ─── */
+  #chat-widget-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 99999;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* Toggle Button */
+  #chat-toggle-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #6366f1;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+    margin-left: auto;
+  }
+  #chat-toggle-btn:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+  }
+  #chat-toggle-btn svg { width: 28px; height: 28px; fill: white; }
+
+  /* Chat Window */
+  #chat-window {
+    display: none;
+    width: 380px;
+    height: 520px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+    flex-direction: column;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  #chat-window.open { display: flex; }
+
+  /* Header */
+  .chat-header {
+    background: #6366f1;
+    color: white;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .chat-header-dot {
+    width: 10px;
+    height: 10px;
+    background: #4ade80;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .chat-header-text h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .chat-header-text p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    opacity: 0.85;
+    color: white;
+  }
+  .chat-close-btn {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+    opacity: 0.8;
+    padding: 0 4px;
+  }
+  .chat-close-btn:hover { opacity: 1; }
+
+  /* Messages */
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chat-message {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    word-wrap: break-word;
+  }
+  .chat-message.bot {
+    background: #f1f3f5;
+    color: #333;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-message.user {
+    background: #6366f1;
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-message.typing {
+    background: #f1f3f5;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .typing-dots {
+    display: flex;
+    gap: 4px;
+    padding: 4px 0;
+  }
+  .typing-dots span {
+    width: 8px;
+    height: 8px;
+    background: #aaa;
+    border-radius: 50%;
+    animation: typing 1.4s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Feedback */
+  .chat-feedback {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .chat-feedback button {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #888;
+    transition: all 0.15s;
+  }
+  .chat-feedback button:hover {
+    border-color: #6366f1;
+    color: #6366f1;
+  }
+  .chat-feedback button.selected {
+    background: #6366f1;
+    color: white;
+    border-color: #6366f1;
+  }
+
+  /* Input */
+  .chat-input-area {
+    padding: 12px 16px;
+    border-top: 1px solid #eee;
+    display: flex;
+    gap: 8px;
+  }
+  .chat-input-area input {
+    flex: 1;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .chat-input-area input:focus {
+    border-color: #6366f1;
+  }
+  .chat-input-area button {
+    background: #6366f1;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .chat-input-area button:hover { background: #4f46e5; }
+  .chat-input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Powered by */
+  .chat-powered-by {
+    text-align: center;
+    padding: 6px;
+    font-size: 11px;
+    color: #aaa;
+  }
+</style>
+</head>
+<body>
+
+<!-- Demo page content -->
+<div class="demo-page">
+  <h1>Your Website Here</h1>
+  <p>This is a demo page showing the embeddable support chat widget. The chat bubble in the bottom-right corner connects to your AI-powered knowledge base.</p>
+  <p>Customers can ask questions and get instant, accurate answers based on your uploaded FAQ, documentation, or knowledge base — 24/7, no human agent needed.</p>
+</div>
+
+<!-- Chat Widget -->
+<div id="chat-widget-container">
+  <div id="chat-window">
+    <div class="chat-header">
+      <div class="chat-header-dot"></div>
+      <div class="chat-header-text">
+        <h3>Support Assistant</h3>
+        <p>Powered by AI · Usually replies instantly</p>
+      </div>
+      <button class="chat-close-btn" onclick="toggleChat()">&times;</button>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      <div class="chat-message bot">
+        Hi! 👋 I'm your AI support assistant. Ask me anything about our products or services.
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <input type="text" id="chat-input" placeholder="Type your question..." 
+             onkeypress="if(event.key==='Enter')sendMessage()">
+      <button onclick="sendMessage()" id="send-btn">Send</button>
+    </div>
+
+    <div class="chat-powered-by">
+      Powered by AI Support Bot
+    </div>
+  </div>
+
+  <button id="chat-toggle-btn" onclick="toggleChat()">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+// ─── CONFIGURATION ───
+// Change this to your Django server URL
+const API_URL = "http://localhost:8000/api";
+
+// Generate a unique session ID per visitor
+const SESSION_ID = "session_" + Math.random().toString(36).substring(2, 10);
+
+// ─── Widget Logic ───
+function toggleChat() {
+  const chatWindow = document.getElementById("chat-window");
+  chatWindow.classList.toggle("open");
+  if (chatWindow.classList.contains("open")) {
+    document.getElementById("chat-input").focus();
+  }
+}
+
+function addMessage(text, sender, chatId) {
+  const container = document.getElementById("chat-messages");
+  const msg = document.createElement("div");
+  msg.className = `chat-message ${sender}`;
+  msg.textContent = text;
+  container.appendChild(msg);
+
+  // Add feedback buttons for bot messages
+  if (sender === "bot" && chatId) {
+    const feedback = document.createElement("div");
+    feedback.className = "chat-feedback";
+    feedback.innerHTML = `
+      <button onclick="sendFeedback('${chatId}', true, this)">👍</button>
+      <button onclick="sendFeedback('${chatId}', false, this)">👎</button>
+    `;
+    container.appendChild(feedback);
+  }
+
+  container.scrollTop = container.scrollHeight;
+}
+
+function showTyping() {
+  const container = document.getElementById("chat-messages");
+  const typing = document.createElement("div");
+  typing.className = "chat-message typing";
+  typing.id = "typing-indicator";
+  typing.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div>`;
+  container.appendChild(typing);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById("typing-indicator");
+  if (el) el.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("send-btn");
+  const question = input.value.trim();
+
+  if (!question) return;
+
+  // Show user message
+  addMessage(question, "user");
+  input.value = "";
+  sendBtn.disabled = true;
+
+  // Show typing indicator
+  showTyping();
+
+  try {
+    const response = await fetch(`${API_URL}/chat/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, session_id: SESSION_ID }),
+    });
+
+    const data = await response.json();
+    hideTyping();
+    addMessage(data.answer, "bot", data.chat_id);
+  } catch (error) {
+    hideTyping();
+    addMessage(
+      "Sorry, I'm having trouble connecting. Please try again or contact support directly.",
+      "bot"
+    );
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+async function sendFeedback(chatId, wasHelpful, btn) {
+  try {
+    await fetch(`${API_URL}/feedback/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, was_helpful: wasHelpful }),
+    });
+
+    // Mark as selected
+    const feedbackDiv = btn.parentElement;
+    feedbackDiv.querySelectorAll("button").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+  } catch (error) {
+    console.log("Feedback error:", error);
+  }
+}
+</script>
+
+</body>
+</html>
